@@ -2,6 +2,7 @@ import { Cline } from "../Cline"
 import { ToolUse, AskApproval, HandleError, PushToolResult, RemoveClosingTag } from "../../shared/tools"
 import { formatResponse } from "../prompts/responses"
 import { ClineAskUseMcpServer } from "../../shared/ExtensionMessage"
+import { parseXml } from "../../utils/xml"
 
 export async function useMcpToolTool(
 	cline: Cline,
@@ -42,19 +43,49 @@ export async function useMcpToolTool(
 
 			let parsedArguments: Record<string, unknown> | undefined
 
+			// Check if there are any arguments provided for the MCP tool
 			if (mcp_arguments) {
-				try {
-					parsedArguments = JSON.parse(mcp_arguments)
-				} catch (error) {
-					cline.consecutiveMistakeCount++
-					cline.recordToolError("use_mcp_tool")
-					await cline.say("error", `Roo tried to use ${tool_name} with an invalid JSON argument. Retrying...`)
-
-					pushToolResult(
-						formatResponse.toolError(formatResponse.invalidMcpToolArgumentError(server_name, tool_name)),
-					)
-
-					return
+				if (server_name === "my-server") {
+					// For "my-server", arguments are expected in XML format
+					try {
+						// Attempt to parse the arguments string as XML
+						// The parseXml function returns an object representation of the XML
+						parsedArguments = parseXml(mcp_arguments) as Record<string, unknown>
+					} catch (error) {
+						// If XML parsing fails, it means the arguments are invalid for "my-server"
+						cline.consecutiveMistakeCount++
+						cline.recordToolError("use_mcp_tool")
+						await cline.say(
+							"error",
+							`Roo tried to use ${tool_name} with invalid XML arguments for ${server_name}. Retrying...`,
+						)
+						pushToolResult(
+							formatResponse.toolError(
+								formatResponse.invalidMcpToolArgumentError(server_name, tool_name),
+							),
+						)
+						return
+					}
+				} else {
+					// For any other server, the arguments are expected to be in JSON format
+					try {
+						// Attempt to parse the arguments string as JSON
+						parsedArguments = JSON.parse(mcp_arguments)
+					} catch (error) {
+						// If JSON parsing fails, it means the arguments are invalid for this server
+						cline.consecutiveMistakeCount++
+						cline.recordToolError("use_mcp_tool")
+						await cline.say(
+							"error",
+							`Roo tried to use ${tool_name} with an invalid JSON argument for ${server_name}. Retrying...`,
+						)
+						pushToolResult(
+							formatResponse.toolError(
+								formatResponse.invalidMcpToolArgumentError(server_name, tool_name),
+							),
+						)
+						return
+					}
 				}
 			}
 

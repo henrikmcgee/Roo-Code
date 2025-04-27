@@ -7,5 +7,6 @@ export type ToolArgs = {
 	diffStrategy?: DiffStrategy
 	browserViewportSize?: string
 	mcpHub?: McpHub
+	serverName?: string
 	toolOptions?: any
 }
